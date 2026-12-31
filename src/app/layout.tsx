@@ -7,7 +7,7 @@ import "./globals.css";
 const inter = Inter({ variable: "--font-sans", subsets: ["latin", "latin-ext"] });
 
 export const metadata: Metadata = {
-  title: "RTB Protocol Generator",
+  title: "Proto",
   description: "Generate and send monthly service completion protocols.",
   robots: { index: false, follow: false },
 };

@@ -6,6 +6,7 @@ const jar = new Map<string, string>();
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { value: jar.get(name) } : undefined),
+    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
     set: (name: string, value: string) => void (value ? jar.set(name, value) : jar.delete(name)),
   }),
 }));
@@ -46,12 +47,14 @@ describe("send route", () => {
     vi.unstubAllGlobals();
   });
 
-  const signIn = (accessExpiresAt = Date.now() + 3_600_000) =>
-    jar.set("rtb_gmail", seal({ email: "me@example.com", refreshToken: "r", accessToken: "a", accessExpiresAt }, "rtb_gmail", 60, SECRET));
+  const signIn = (profileId = "p1", email = "me@example.com") =>
+    jar.set(`rtb_gmail_${profileId}`, seal({ email, refreshToken: `r-${profileId}` }, `rtb_gmail_${profileId}`, 60, SECRET));
+  const tokens = () => Response.json({ access_token: "a", expires_in: 3600 });
 
-  async function post(origin = ORIGIN) {
+  async function post(origin = ORIGIN, profileId = "p1") {
     const { POST } = await import("@/app/api/gmail/send/route");
     const form = new FormData();
+    form.set("profileId", profileId);
     form.set("to", "recipient@example.com");
     form.set("subject", "Protokół");
     form.set("body", "Dzień dobry");
@@ -69,31 +72,48 @@ describe("send route", () => {
 
   it("sends the MIME message and returns Gmail's id", async () => {
     signIn();
-    const fetch = google(Response.json({ id: "msg-1" }));
+    const fetch = google(tokens(), Response.json({ id: "msg-1" }));
     expect(await post()).toMatchObject({ status: 200, messageId: "msg-1", sender: "me@example.com" });
-    const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
+    const [url, init] = fetch.mock.calls[1] as [string, RequestInit];
     expect(url).toContain("gmail.googleapis.com");
+    expect(init.headers).toMatchObject({ Authorization: "Bearer a" });
     expect(init.body).toContain("To: recipient@example.com");
     expect(init.body).toContain("filename*=UTF-8''Protok%C3%B3%C5%82%20RTB%2001.2027.pdf");
   });
 
-  it("refreshes an expired access token first", async () => {
-    signIn(0);
-    const fetch = google(Response.json({ access_token: "new", expires_in: 3600 }), Response.json({ id: "msg-2" }));
-    expect((await post()).messageId).toBe("msg-2");
-    expect((fetch.mock.calls[1][1] as RequestInit).headers).toMatchObject({ Authorization: "Bearer new" });
+  it("sends each profile from its own account", async () => {
+    signIn("p1", "first@example.com");
+    signIn("p2", "second@example.com");
+    const fetch = google(tokens(), Response.json({ id: "msg-2" }));
+    expect((await post(ORIGIN, "p2")).sender).toBe("second@example.com");
+    expect(String((fetch.mock.calls[0][1] as RequestInit).body)).toContain("refresh_token=r-p2");
+    expect((await post(ORIGIN, "p3")).status).toBe(401);
+  });
+
+  it("keeps the Google grant while another profile uses the same address", async () => {
+    const { POST } = await import("@/app/api/auth/google/disconnect/route");
+    const disconnect = (id: string) =>
+      POST(new Request(`${ORIGIN}/api/auth/google/disconnect?profile=${id}`, { method: "POST", headers: { origin: ORIGIN } }));
+    signIn("p1");
+    signIn("p2");
+    const fetch = google(new Response());
+    await disconnect("p1");
+    expect(fetch).not.toHaveBeenCalled();
+    expect([...jar.keys()]).toEqual(["rtb_gmail_p2"]);
+    await disconnect("p2");
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("drops a revoked connection", async () => {
-    signIn(0);
+    signIn();
     google(Response.json({ error: "invalid_grant" }, { status: 400 }));
     expect(await post()).toMatchObject({ status: 401, code: "reauth" });
-    expect(jar.has("rtb_gmail")).toBe(false);
+    expect(jar.has("rtb_gmail_p1")).toBe(false);
   });
 
   it("reports an uncertain outcome on a Gmail server error", async () => {
     signIn();
-    google(new Response("oops", { status: 503 }));
+    google(tokens(), new Response("oops", { status: 503 }));
     expect(await post()).toMatchObject({ status: 502, code: "unknown" });
   });
 

@@ -6,8 +6,8 @@ Next.js (App Router) · TypeScript · Tailwind · shadcn/ui · React Hook Form �
 
 ## Using it
 
-1. Create a profile (or import a backup file). It is stored only in your browser.
-2. Click **Connect Gmail** and sign in.
+1. Create a profile (or import a backup file). It is stored only in your browser. The client company is the same for everyone and lives in **Settings → Company**.
+2. Click **Connect Gmail** and sign in. Each profile has its own Gmail account; you connect it once.
 3. Pick the month. Dates, amount in words and file name are filled in automatically.
 4. Check the preview, then press **Generate & Send** and confirm.
 
@@ -81,17 +81,18 @@ Then add the production redirect URI in Google Cloud. Sign-in works only on the 
 - Profiles, settings and history live in your browser (`localStorage`; sent PDFs in IndexedDB).
 - The PDF is generated in the browser. The server sees it only while relaying it to Gmail, and stores and logs nothing.
 - The only permission requested is *send email*; the app cannot read your mailbox.
-- Google tokens are kept in an AES-256-GCM encrypted, `httpOnly`, `SameSite=Lax` cookie, never in `localStorage`.
+- Google tokens are kept in AES-256-GCM encrypted, `httpOnly`, `SameSite=Lax` cookies (one per profile), never in `localStorage`. Clearing cookies means connecting again.
 - The committed PDF template contains only the fixed wording: all names, addresses, numbers and dates were removed from the file, not covered up.
 - Never commit profile backups or filled protocols. `private/` is ignored by Git and Vercel.
 
 ## Limitations
 
 - Data is per browser and device. It does not sync; clearing site data deletes it. Use **Settings → Export all** for backups. Backups do not include history or settings.
-- Anyone using the same browser profile can see the stored data, and the Gmail connection is shared by all app profiles in that browser. Check the *From* line before sending.
+- Anyone using the same browser profile can see the stored data and send from the connected accounts.
+- Very many connected profiles in one browser (several dozen) would make request headers too large.
 - The duplicate-send guard only knows what this browser sent.
 - If Gmail gives no clear answer, the entry is marked *Unconfirmed*. Check your Sent folder before resending.
-- Without a database, a copied cookie can't be invalidated individually. **Disconnect** revokes the Google grant (on all your devices); changing `SESSION_SECRET` signs everyone out.
+- Without a database, a copied cookie can't be invalidated individually. **Disconnect** revokes the Google grant (on all your devices) unless another profile in this browser uses the same address; changing `SESSION_SECRET` signs everyone out.
 - The holiday rules reflect current Polish law; a new public holiday needs a change in `src/lib/dates/holidays.ts`.
 - New text uses Liberation Sans (same metrics as Arial, see `public/fonts/LICENSE_LIBERATION`); the fixed wording keeps the original Arial.
 - One page, fixed layout: very long names are shrunk to fit on one line.

@@ -3,6 +3,7 @@ import { isIsoDate, periodFor, type DateMode } from "@/lib/dates/period";
 import { MAX_AMOUNT } from "@/lib/money/amount";
 import type { ProtocolData } from "@/lib/pdf/generate";
 import { profileFieldsSchema, type Profile } from "@/lib/profiles/schema";
+import { settingsFormSchema, type Settings } from "@/lib/settings";
 
 export interface Draft {
   year: number;
@@ -41,20 +42,21 @@ const documentSchema = z
 
 export type Validation = { data: ProtocolData; errors: null } | { data: null; errors: string[] };
 
-export function buildProtocol(draft: Draft, profile: Profile, issueCity: string): Validation {
+export function buildProtocol(draft: Draft, profile: Profile, settings: Settings): Validation {
   const values = resolveDraft(draft, profile);
   const document = documentSchema.safeParse(values);
   const stored = profileFieldsSchema.safeParse(profile);
+  const shared = settingsFormSchema.safeParse(settings);
   const errors = [
     ...(document.error?.issues.map((i) => i.message) ?? []),
     ...(stored.error?.issues.map((i) => `Profile – ${String(i.path[0])}: ${i.message}`) ?? []),
-    ...(issueCity.trim() ? [] : ["Set the city of issue in Settings"]),
+    ...(shared.error?.issues.map((i) => `Settings – ${String(i.path[0])}: ${i.message}`) ?? []),
   ];
   if (errors.length) return { data: null, errors };
   return {
     errors: null,
     data: {
-      issueCity: issueCity.trim(),
+      issueCity: settings.issueCity.trim(),
       issueDate: values.issue,
       contractDate: profile.contractDate,
       periodStart: values.start,
@@ -66,8 +68,8 @@ export function buildProtocol(draft: Draft, profile: Profile, issueCity: string)
         postalCode: profile.postalCode, city: profile.city, nip: profile.nip,
       },
       client: {
-        name: profile.clientName, street: profile.clientStreet,
-        postalCode: profile.clientPostalCode, city: profile.clientCity, nip: profile.clientNip,
+        name: settings.clientName, street: settings.clientStreet,
+        postalCode: settings.clientPostalCode, city: settings.clientCity, nip: settings.clientNip,
       },
     },
   };

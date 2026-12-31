@@ -2,7 +2,7 @@
 
 import { CopyIcon, MailIcon, PencilIcon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import type { ProfileState } from "@/lib/profiles/profiles";
+import { profileLabel, type ProfileState } from "@/lib/profiles/profiles";
 import { NativeSelect } from "./fields";
 import type { GmailStatus } from "./use-gmail";
 
@@ -23,16 +23,13 @@ export function Header({
   return (
     <header className="border-b bg-card">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-        <div className="mr-auto flex items-center gap-2 font-semibold">
-          <span className="grid size-8 place-items-center rounded-lg bg-primary text-sm text-primary-foreground">R</span>
-          RTB Protocol Generator
-        </div>
+        <div className="mr-auto text-lg font-semibold">Proto</div>
 
         <div className="flex w-full items-center gap-1 sm:w-auto">
           <NativeSelect aria-label="Active profile" className="sm:w-48" value={state.activeId ?? ""}
             disabled={!active} onChange={(e) => onSelect(e.target.value)}>
             {!active && <option value="">No profile</option>}
-            {state.profiles.map((p) => <option key={p.id} value={p.id}>{p.profileName}</option>)}
+            {state.profiles.map((p) => <option key={p.id} value={p.id}>{profileLabel(state.profiles, p)}</option>)}
           </NativeSelect>
           <Button variant="ghost" size="icon" aria-label="New profile" title="New profile" onClick={onNew}><PlusIcon /></Button>
           <Button variant="ghost" size="icon" aria-label="Edit profile" title="Edit profile" disabled={!active} onClick={onEdit}><PencilIcon /></Button>
@@ -42,7 +39,9 @@ export function Header({
 
         <div className="flex items-center gap-2 text-sm">
           <span aria-hidden className={`size-2 rounded-full ${gmail?.email ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
-          {!gmail ? (
+          {!active ? (
+            <span className="text-muted-foreground">Create a profile to connect Gmail</span>
+          ) : !gmail ? (
             <span className="text-muted-foreground">Checking Gmail…</span>
           ) : gmail.email ? (
             <>
@@ -51,7 +50,7 @@ export function Header({
             </>
           ) : gmail.configured ? (
             // A full navigation: this route redirects to Google.
-            <a href="/api/auth/google/start" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <a href={`/api/auth/google/start?profile=${state.activeId}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
               <MailIcon /> Connect Gmail
             </a>
           ) : (

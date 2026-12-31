@@ -43,6 +43,7 @@ async function deliver(mail: Outgoing, resendConfirmed: boolean): Promise<SendRe
   await savePdf(record.id, mail.pdf).catch(() => {});
 
   const form = new FormData();
+  form.set("profileId", mail.profileId);
   form.set("to", mail.to);
   form.set("subject", mail.subject);
   form.set("body", mail.body);

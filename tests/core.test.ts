@@ -4,9 +4,9 @@ import { defaultMonth, periodFor } from "@/lib/dates/period";
 import { fillTemplate } from "@/lib/email/template";
 import { findPriorSends, type SendRecord } from "@/lib/history/history";
 import { amountInWords, formatAmount } from "@/lib/money/amount";
-import { deleteProfile, duplicateProfile, EMPTY_PROFILES, exportProfiles, importProfiles, newProfileFields, saveProfile } from "@/lib/profiles/profiles";
+import { deleteProfile, duplicateProfile, EMPTY_PROFILES, exportProfiles, importProfiles, newProfileFields, profileLabel, saveProfile } from "@/lib/profiles/profiles";
 import { profileFieldsSchema } from "@/lib/profiles/schema";
-import { DEFAULT_SETTINGS } from "@/lib/settings";
+import { DEFAULT_SETTINGS, settingsSchema } from "@/lib/settings";
 import { sample } from "./sample";
 
 describe("Polish calendar", () => {
@@ -78,7 +78,7 @@ describe("profiles", () => {
     state = saveProfile(state, { ...fields, city: "Kraków" }, id);
     expect(state.profiles).toHaveLength(1);
     state = duplicateProfile(state, id);
-    expect(state.profiles.map((p) => p.profileName)).toEqual(["Test", "Test (copy)"]);
+    expect(state.profiles.map((p) => profileLabel(state.profiles, p))).toEqual([`${fields.fullName} (1)`, `${fields.fullName} (2)`]);
 
     const imported = importProfiles(state, exportProfiles(state.profiles));
     expect(imported.count).toBe(2);
@@ -87,6 +87,13 @@ describe("profiles", () => {
     state = deleteProfile(state, state.activeId!);
     expect(state.activeId).toBe(id);
     expect(() => importProfiles(state, '{"profiles":[]}')).toThrow(/not a valid/);
+  });
+});
+
+describe("settings", () => {
+  it("fills company data into settings saved before it existed, keeping the rest", () => {
+    const stored = settingsSchema.parse({ issueCity: "Łódź", clientNip: "bad" });
+    expect(stored).toEqual({ ...DEFAULT_SETTINGS, issueCity: "Łódź" });
   });
 });
 

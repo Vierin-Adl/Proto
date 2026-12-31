@@ -18,18 +18,21 @@ const RESULTS: Record<string, [ok: boolean, text: string]> = {
   failed: [false, "Gmail sign-in failed. Please try again."],
 };
 
-export function useGmail() {
-  const [status, setStatus] = useState<GmailStatus | null>(null);
+/** Gmail connection of one app profile. */
+export function useGmail(profileId: string | null) {
+  const [loaded, setLoaded] = useState<{ profileId: string | null; status: GmailStatus } | null>(null);
+  // Never show the previous profile's address while the new one is loading.
+  const status = loaded?.profileId === profileId ? loaded.status : null;
 
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch("/api/auth/google/status", { cache: "no-store" });
+      const response = await fetch(`/api/auth/google/status?profile=${profileId ?? ""}`, { cache: "no-store" });
       if (!response.ok) throw new Error();
-      setStatus(await response.json());
+      setLoaded({ profileId, status: await response.json() });
     } catch {
       toast.error("Could not check the Gmail connection.");
     }
-  }, []);
+  }, [profileId]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -48,13 +51,13 @@ export function useGmail() {
   }, [refresh]);
 
   const disconnect = useCallback(async () => {
-    const response = await fetch("/api/auth/google/disconnect", { method: "POST" }).catch(() => null);
+    const response = await fetch(`/api/auth/google/disconnect?profile=${profileId}`, { method: "POST" }).catch(() => null);
     if (!response?.ok) return void toast.error("Could not disconnect. Try again.");
     const { revoked } = await response.json();
     if (revoked) toast.success("Gmail disconnected.");
     else toast.warning("Signed out here, but Google did not confirm. Remove access in your Google Account.");
     await refresh();
-  }, [refresh]);
+  }, [profileId, refresh]);
 
   return { status, refresh, disconnect };
 }

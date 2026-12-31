@@ -12,7 +12,6 @@ export const EMPTY_PROFILES: ProfileState = { profiles: [], activeId: null };
 
 export function newProfileFields(settings: Settings): ProfileFields {
   return {
-    profileName: "",
     firstName: "",
     lastName: "",
     fullName: "",
@@ -20,11 +19,6 @@ export function newProfileFields(settings: Settings): ProfileFields {
     postalCode: "",
     city: settings.issueCity,
     nip: "",
-    clientName: "RTB House Services Sp. z o.o.",
-    clientStreet: "ul. Złota 61/101",
-    clientPostalCode: "00-819",
-    clientCity: "Warszawa",
-    clientNip: "527-282-32-15",
     contractDate: "",
     monthlyAmount: 1000,
     monthlyHours: 160,
@@ -51,7 +45,14 @@ export function saveProfile(state: ProfileState, fields: ProfileFields, id?: str
 export function duplicateProfile(state: ProfileState, id: string): ProfileState {
   const source = state.profiles.find((p) => p.id === id);
   if (!source) return state;
-  return saveProfile(state, { ...source, profileName: `${source.profileName} (copy)`.slice(0, 60) });
+  const { id: _id, createdAt: _created, updatedAt: _updated, ...fields } = source; // eslint-disable-line @typescript-eslint/no-unused-vars
+  return saveProfile(state, fields);
+}
+
+/** What the profile selector shows: the person's name, numbered when repeated. */
+export function profileLabel(profiles: Profile[], profile: Profile): string {
+  const same = profiles.filter((p) => p.fullName === profile.fullName);
+  return same.length > 1 ? `${profile.fullName} (${same.indexOf(same.find((p) => p.id === profile.id)!) + 1})` : profile.fullName;
 }
 
 export function deleteProfile(state: ProfileState, id: string): ProfileState {

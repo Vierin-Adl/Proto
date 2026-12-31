@@ -78,7 +78,6 @@ export function ProfileDialog({
           <DialogDescription>Stored only in this browser. Export a backup to move it to another device.</DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSave)} noValidate className="flex flex-col gap-6">
-          {input("profileName", "Profile name", { placeholder: "e.g. My protocol" })}
           {section("Personal information", <>
             {nameInput("firstName", "First name")}
             {nameInput("lastName", "Last name")}
@@ -89,11 +88,6 @@ export function ProfileDialog({
             {input("nip", "NIP", { inputMode: "numeric" })}
           </>)}
           {section("Contract", <>
-            {input("clientName", "Client / company name", {}, "sm:col-span-2")}
-            {input("clientStreet", "Client street", {}, "sm:col-span-2")}
-            {input("clientPostalCode", "Client postal code")}
-            {input("clientCity", "Client city")}
-            {input("clientNip", "Client NIP")}
             {input("contractDate", "Contract date", { type: "date" })}
           </>)}
           {section("Financial", <>

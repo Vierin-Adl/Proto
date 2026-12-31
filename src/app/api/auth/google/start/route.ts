@@ -2,17 +2,20 @@ import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { appOrigin, googleConfig, redirectUri, SCOPES } from "@/lib/gmail/config";
 import { writePending } from "@/lib/gmail/session";
+import { PROFILE_ID } from "@/lib/profiles/id";
 
 export async function GET(request: Request) {
   const config = googleConfig();
   if (!config) return NextResponse.redirect(`${appOrigin(request)}/?gmail=not_configured`);
+  const profileId = new URL(request.url).searchParams.get("profile") ?? "";
+  if (!PROFILE_ID.test(profileId)) return NextResponse.redirect(`${appOrigin(request)}/?gmail=failed`);
   // The cookie set here must come back on the same host Google redirects to.
   if (new URL(request.url).origin !== appOrigin(request))
-    return NextResponse.redirect(`${appOrigin(request)}/api/auth/google/start`);
+    return NextResponse.redirect(`${appOrigin(request)}/api/auth/google/start?profile=${profileId}`);
 
   const state = randomBytes(24).toString("base64url");
   const verifier = randomBytes(48).toString("base64url");
-  await writePending({ state, verifier });
+  await writePending({ state, verifier, profileId });
 
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({

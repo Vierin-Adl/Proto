@@ -6,7 +6,7 @@ import { z } from "zod";
 import { sendRecordSchema, type SendRecord } from "./history/history";
 import { EMPTY_PROFILES, type ProfileState } from "./profiles/profiles";
 import { profileSchema } from "./profiles/schema";
-import { DEFAULT_SETTINGS, settingsSchema, type Settings } from "./settings";
+import { DEFAULT_SETTINGS, settingsSchema, upgradeBody, upgradeSubject, type Settings } from "./settings";
 
 function createStore<T>(key: string, fallback: T, parse: (data: unknown) => T) {
   const listeners = new Set<() => void>();
@@ -54,7 +54,11 @@ const validItems = <S extends z.ZodType>(schema: S, data: unknown): z.infer<S>[]
 
 export const profileStore = createStore<ProfileState>("rtb.profiles.v1", EMPTY_PROFILES, (data) => {
   const value = data as Partial<ProfileState>;
-  const profiles = validItems(profileSchema, value.profiles);
+  const profiles = validItems(profileSchema, value.profiles).map((p) => ({
+    ...p,
+    emailSubject: upgradeSubject(p.emailSubject),
+    emailBody: upgradeBody(p.emailBody),
+  }));
   if (Array.isArray(value.profiles) && profiles.length < value.profiles.length) {
     localStorage.setItem("rtb.profiles.v1.corrupt", JSON.stringify(data));
   }
@@ -66,6 +70,11 @@ export const historyStore = createStore<SendRecord[]>("rtb.history.v1", [], (dat
   validItems(sendRecordSchema, data),
 );
 
-export const settingsStore = createStore<Settings>("rtb.settings.v1", DEFAULT_SETTINGS, (data) =>
-  settingsSchema.parse(data),
-);
+export const settingsStore = createStore<Settings>("rtb.settings.v1", DEFAULT_SETTINGS, (data) => {
+  const settings = settingsSchema.parse(data);
+  return {
+    ...settings,
+    emailSubject: upgradeSubject(settings.emailSubject),
+    emailBody: upgradeBody(settings.emailBody),
+  };
+});

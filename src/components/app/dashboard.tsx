@@ -16,7 +16,7 @@ import { findPriorSends, type SendRecord } from "@/lib/history/history";
 import { loadAssets } from "@/lib/pdf/assets";
 import { protocolFilename } from "@/lib/pdf/filename";
 import { generateProtocol, type ProtocolData } from "@/lib/pdf/generate";
-import { deleteProfile, duplicateProfile, newProfileFields, saveProfile, type ProfileState } from "@/lib/profiles/profiles";
+import { deleteProfile, duplicateProfile, newProfileFields, profileLabel, saveProfile, type ProfileState } from "@/lib/profiles/profiles";
 import type { Profile } from "@/lib/profiles/schema";
 import type { Settings } from "@/lib/settings";
 import { historyStore, profileStore, settingsStore } from "@/lib/store";
@@ -59,8 +59,8 @@ interface Pending {
 }
 
 function Loaded({ state, history, settings }: { state: ProfileState; history: SendRecord[]; settings: Settings }) {
-  const gmail = useGmail();
   const profile = state.profiles.find((p) => p.id === state.activeId) ?? null;
+  const gmail = useGmail(profile?.id ?? null);
   const [editing, setEditing] = useState<"new" | "edit" | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [deleting, setDeleting] = useState<Profile | null>(null);
@@ -103,7 +103,7 @@ function Loaded({ state, history, settings }: { state: ProfileState; history: Se
             </CardContent>
           </Card>
         )}
-        <HistoryCard records={history} profileNames={new Map(state.profiles.map((p) => [p.id, p.profileName]))} />
+        <HistoryCard records={history} profileNames={new Map(state.profiles.map((p) => [p.id, profileLabel(state.profiles, p)]))} />
       </main>
 
       {editing && (
@@ -128,9 +128,9 @@ function Loaded({ state, history, settings }: { state: ProfileState; history: Se
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{deleting?.profileName}”?</AlertDialogTitle>
+            <AlertDialogTitle>Delete “{deleting?.fullName}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the profile from this browser and cannot be undone. Export a backup first if you may
+              This removes the profile and its Gmail connection from this browser and cannot be undone. Export a backup first if you may
               need it. Sending history is kept.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -139,6 +139,7 @@ function Loaded({ state, history, settings }: { state: ProfileState; history: Se
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
+                void fetch(`/api/auth/google/disconnect?profile=${deleting!.id}`, { method: "POST" }).catch(() => {});
                 profileStore.update((s) => deleteProfile(s, deleting!.id));
                 setDeleting(null);
                 toast.success("Profile deleted.");
@@ -168,7 +169,7 @@ function Workspace({
   const [preparing, setPreparing] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
 
-  const result = useMemo(() => buildProtocol(draft, profile, settings.issueCity), [draft, profile, settings.issueCity]);
+  const result = useMemo(() => buildProtocol(draft, profile, settings), [draft, profile, settings]);
   const filename = protocolFilename(draft.year, draft.month);
   const dataKey = result.data ? `${attempt}:${JSON.stringify(result.data)}` : "";
   const current = preview?.key === dataKey ? preview : null;
@@ -196,7 +197,7 @@ function Workspace({
       toast.error("Add a recipient email to this profile first.");
       return onEdit();
     }
-    if (!gmail.status?.email) return void toast.error("Connect your Gmail account first.");
+    if (!gmail.status?.email) return void toast.error("Connect Gmail for this profile first.");
     setPreparing(true);
     try {
       const pdf = await createPdf(result.data);
@@ -210,7 +211,7 @@ function Workspace({
         period: { start: result.data.periodStart, end: result.data.periodEnd },
         prior: findPriorSends(historyStore.read(), profile.id, draft.year, draft.month),
         mail: {
-          profileId: profile.id, profileName: profile.profileName,
+          profileId: profile.id, profileName: profile.fullName,
           year: draft.year, month: draft.month, filename, pdf,
           to: profile.recipientEmail,
           subject: fillTemplate(profile.emailSubject, values),
