@@ -1,5 +1,6 @@
 "use client";
 
+import { gmailSendingEnabled } from "@/lib/features";
 import { useEffect, useMemo, useState } from "react";
 import { DownloadIcon, Loader2Icon, PlusIcon, RefreshCwIcon, SendIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -95,7 +96,7 @@ function Loaded({ state, history, settings }: { state: ProfileState; history: Se
             </CardContent>
           </Card>
         )}
-        <HistoryCard records={history} />
+        {gmailSendingEnabled() && <HistoryCard records={history} />}
       </main>
 
       {editing && (
@@ -231,13 +232,20 @@ function Workspace({
             </AlertDescription>
           </Alert>
         )}
-        {alreadySent && (
+        {gmailSendingEnabled() && alreadySent && (
           <p className="text-sm text-muted-foreground">A protocol for this month has already been sent from this profile.</p>
         )}
-        <Button size="lg" className="h-12 text-base font-semibold" disabled={!result.data || preparing} onClick={generateAndSend}>
-          {preparing ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-          Generate &amp; Send
-        </Button>
+        {gmailSendingEnabled() ? (
+          <Button size="lg" className="h-12 text-base font-semibold" disabled={!result.data || preparing} onClick={generateAndSend}>
+            {preparing ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
+            Generate &amp; Send
+          </Button>
+        ) : (
+          <Button size="lg" className="h-12 text-base font-semibold" disabled={!current?.pdf}
+            onClick={() => downloadBlob(current!.pdf!, filename)}>
+            <DownloadIcon /> Download PDF
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -247,9 +255,11 @@ function Workspace({
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={!current?.pdf} onClick={() => downloadBlob(current!.pdf!, filename)}>
-              <DownloadIcon /> Download PDF
-            </Button>
+            {gmailSendingEnabled() && (
+              <Button variant="outline" disabled={!current?.pdf} onClick={() => downloadBlob(current!.pdf!, filename)}>
+                <DownloadIcon /> Download PDF
+              </Button>
+            )}
             <Button variant="outline" disabled={!result.data} onClick={() => setAttempt((n) => n + 1)}>
               <RefreshCwIcon /> Regenerate PDF
             </Button>

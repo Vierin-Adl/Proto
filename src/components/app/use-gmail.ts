@@ -1,5 +1,6 @@
 "use client";
 
+import { gmailSendingEnabled } from "@/lib/features";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -25,6 +26,7 @@ export function useGmail(profileId: string | null) {
   const status = loaded?.profileId === profileId ? loaded.status : null;
 
   const refresh = useCallback(async () => {
+    if (!gmailSendingEnabled()) return;
     try {
       const response = await fetch(`/api/auth/google/status?profile=${profileId ?? ""}`, { cache: "no-store" });
       if (!response.ok) throw new Error();

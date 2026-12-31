@@ -4,6 +4,8 @@ A small private web app that produces the monthly *Protokół z wykonania usług
 
 Next.js (App Router) · TypeScript · Tailwind · shadcn/ui · React Hook Form · Zod · pdf-lib · Gmail API. No database.
 
+> **Sending by Gmail is currently switched off** (company policy). The app only generates and downloads protocols. Everything below about Gmail applies after setting `NEXT_PUBLIC_GMAIL_SENDING=on` and rebuilding.
+
 ## Using it
 
 1. Create your profile (or import a backup file) — one per computer. It is stored only in your browser. The client company is the same for everyone and lives in **Settings → Company**.

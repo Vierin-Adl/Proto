@@ -1,3 +1,4 @@
+import { gmailSendingEnabled } from "@/lib/features";
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { appOrigin, googleConfig, redirectUri, SCOPES } from "@/lib/gmail/config";
@@ -5,6 +6,7 @@ import { writePending } from "@/lib/gmail/session";
 import { PROFILE_ID } from "@/lib/profiles/id";
 
 export async function GET(request: Request) {
+  if (!gmailSendingEnabled()) return new Response("Not found", { status: 404 });
   const config = googleConfig();
   if (!config) return NextResponse.redirect(`${appOrigin(request)}/?gmail=not_configured`);
   const profileId = new URL(request.url).searchParams.get("profile") ?? "";

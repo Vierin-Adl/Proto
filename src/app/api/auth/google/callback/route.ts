@@ -1,9 +1,11 @@
+import { gmailSendingEnabled } from "@/lib/features";
 import { NextResponse } from "next/server";
 import { appOrigin, emailAllowed, googleConfig, redirectUri, SCOPES } from "@/lib/gmail/config";
 import { emailFromIdToken, exchangeCode, revoke } from "@/lib/gmail/google";
 import { clearPending, emailUsedByOtherProfile, readPending, writeSession } from "@/lib/gmail/session";
 
 export async function GET(request: Request) {
+  if (!gmailSendingEnabled()) return new Response("Not found", { status: 404 });
   const back = (result: string) => NextResponse.redirect(`${appOrigin(request)}/?gmail=${result}`);
   const config = googleConfig();
   if (!config) return back("not_configured");

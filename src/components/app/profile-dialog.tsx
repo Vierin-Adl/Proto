@@ -1,5 +1,6 @@
 "use client";
 
+import { gmailSendingEnabled } from "@/lib/features";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch, type Path } from "react-hook-form";
 import { Button } from "@/components/ui/button";
@@ -97,7 +98,7 @@ export function ProfileDialog({
               In words: <span className="text-foreground">{amountInWords(amount) || "—"}</span>
             </p>
           </>)}
-          {section("Email", <>
+          {gmailSendingEnabled() && section("Email", <>
             {input("recipientEmail", "Recipient email", { type: "email" }, "sm:col-span-2")}
             {input("emailSubject", "Subject", {}, "sm:col-span-2")}
             <Field

@@ -8,7 +8,7 @@ const inter = Inter({ variable: "--font-sans", subsets: ["latin", "latin-ext"] }
 
 export const metadata: Metadata = {
   title: "Proto",
-  description: "Generate and send monthly service completion protocols.",
+  description: "Generate monthly service completion protocols.",
   robots: { index: false, follow: false },
 };
 

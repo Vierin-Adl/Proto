@@ -1,5 +1,6 @@
 "use client";
 
+import { gmailSendingEnabled } from "@/lib/features";
 import { LogOutIcon, MailIcon, MoonIcon, PencilIcon, SettingsIcon, SunIcon, Trash2Icon, UserIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
@@ -94,13 +95,24 @@ export function Header({
           </DropdownMenu>
         )}
 
-        <GmailButton profileId={profile?.id ?? null} gmail={gmail} onDisconnect={onDisconnect} />
+        {gmailSendingEnabled() && (
+          <GmailButton profileId={profile?.id ?? null} gmail={gmail} onDisconnect={onDisconnect} />
+        )}
 
-        <Button variant="outline" size="icon" aria-label="Toggle dark theme" title="Toggle dark theme"
-          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
-          <MoonIcon className="dark:hidden" />
-          <SunIcon className="hidden dark:block" />
-        </Button>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={resolvedTheme === "dark"}
+          aria-label="Dark theme"
+          title="Dark theme"
+          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+          className="relative h-8 w-14 shrink-0 cursor-pointer rounded-full border bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <span className="absolute top-1/2 left-0.5 grid size-6.5 -translate-y-1/2 place-items-center rounded-full bg-background shadow-sm transition-transform duration-200 dark:translate-x-6 dark:bg-primary dark:text-primary-foreground">
+            <SunIcon className="size-4 dark:hidden" />
+            <MoonIcon className="hidden size-4 dark:block" />
+          </span>
+        </button>
         <Button variant="outline" size="icon" aria-label="Settings" title="Settings" onClick={onSettings}><SettingsIcon /></Button>
       </div>
     </header>

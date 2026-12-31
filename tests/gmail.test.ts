@@ -37,6 +37,7 @@ describe("encryption and MIME", () => {
 describe("send route", () => {
   beforeEach(() => {
     jar.clear();
+    vi.stubEnv("NEXT_PUBLIC_GMAIL_SENDING", "on");
     vi.stubEnv("GOOGLE_CLIENT_ID", "id");
     vi.stubEnv("GOOGLE_CLIENT_SECRET", "secret");
     vi.stubEnv("SESSION_SECRET", SECRET);
@@ -115,6 +116,15 @@ describe("send route", () => {
     signIn();
     google(tokens(), new Response("oops", { status: 503 }));
     expect(await post()).toMatchObject({ status: 502, code: "unknown" });
+  });
+
+  it("is unreachable while sending is switched off", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GMAIL_SENDING", "");
+    signIn();
+    const fetch = google();
+    const { POST } = await import("@/app/api/gmail/send/route");
+    expect((await POST(new Request(`${ORIGIN}/api/gmail/send`, { method: "POST", headers: { origin: ORIGIN } }))).status).toBe(404);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("refuses cross-site and signed-out requests without calling Google", async () => {

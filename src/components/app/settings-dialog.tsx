@@ -1,5 +1,6 @@
 "use client";
 
+import { gmailSendingEnabled } from "@/lib/features";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm, type FieldErrors } from "react-hook-form";
@@ -69,12 +70,14 @@ export function SettingsDialog({
               <Field label="Default city of issue" error={errors.issueCity?.message}>
                 {(id) => <Input id={id} {...form.register("issueCity")} />}
               </Field>
-              <Field label="Default email subject (new profiles)" error={errors.emailSubject?.message} className="sm:col-span-2">
-                {(id) => <Input id={id} {...form.register("emailSubject")} />}
-              </Field>
-              <Field label="Default email body (new profiles)" className="sm:col-span-2">
-                {(id) => <Textarea id={id} rows={7} {...form.register("emailBody")} />}
-              </Field>
+              {gmailSendingEnabled() && <>
+                <Field label="Default email subject (new profiles)" error={errors.emailSubject?.message} className="sm:col-span-2">
+                  {(id) => <Input id={id} {...form.register("emailSubject")} />}
+                </Field>
+                <Field label="Default email body (new profiles)" className="sm:col-span-2">
+                  {(id) => <Textarea id={id} rows={7} {...form.register("emailBody")} />}
+                </Field>
+              </>}
             </TabsContent>
             <TabsContent value="company" keepMounted className="grid gap-3 pt-3 sm:grid-cols-2">
               {company("clientName", "Company name", "sm:col-span-2")}

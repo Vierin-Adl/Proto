@@ -1,3 +1,4 @@
+import { gmailSendingEnabled } from "@/lib/features";
 import { z } from "zod";
 import { buildMime } from "@/lib/email/mime";
 import { emailAllowed, googleConfig, sameOrigin } from "@/lib/gmail/config";
@@ -21,6 +22,7 @@ const fail = (status: number, error: string, code: GmailError["code"] = "rejecte
 
 // Nothing here is logged: requests carry personal data.
 export async function POST(request: Request) {
+  if (!gmailSendingEnabled()) return new Response("Not found", { status: 404 });
   if (!sameOrigin(request)) return fail(403, "Forbidden.");
   const config = googleConfig();
   if (!config) return fail(503, "Gmail is not configured on this server.");
