@@ -16,7 +16,7 @@ import { findPriorSends, type SendRecord } from "@/lib/history/history";
 import { loadAssets } from "@/lib/pdf/assets";
 import { protocolFilename } from "@/lib/pdf/filename";
 import { generateProtocol, type ProtocolData } from "@/lib/pdf/generate";
-import { deleteProfile, duplicateProfile, newProfileFields, profileLabel, saveProfile, type ProfileState } from "@/lib/profiles/profiles";
+import { deleteProfile, newProfileFields, saveProfile, type ProfileState } from "@/lib/profiles/profiles";
 import type { Profile } from "@/lib/profiles/schema";
 import type { Settings } from "@/lib/settings";
 import { historyStore, profileStore, settingsStore } from "@/lib/store";
@@ -65,20 +65,12 @@ function Loaded({ state, history, settings }: { state: ProfileState; history: Se
   const [showSettings, setShowSettings] = useState(false);
   const [deleting, setDeleting] = useState<Profile | null>(null);
 
-  const select = (id: string) => profileStore.update((s) => ({ ...s, activeId: id }));
-
   return (
     <>
       <Header
-        state={state}
+        profile={profile}
         gmail={gmail.status}
-        onSelect={select}
-        onNew={() => setEditing("new")}
         onEdit={() => setEditing("edit")}
-        onDuplicate={() => {
-          profileStore.update((s) => duplicateProfile(s, profile!.id));
-          toast.success("Profile duplicated.");
-        }}
         onDelete={() => setDeleting(profile)}
         onDisconnect={gmail.disconnect}
         onSettings={() => setShowSettings(true)}
@@ -86,24 +78,24 @@ function Loaded({ state, history, settings }: { state: ProfileState; history: Se
 
       <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6">
         {profile ? (
-          // Keyed so that switching profiles drops manual overrides.
+          // Keyed so that a replaced profile drops manual overrides.
           <Workspace key={profile.id} profile={profile} settings={settings} history={history}
             gmail={gmail} onEdit={() => setEditing("edit")} />
         ) : (
           <Card className="mx-auto w-full max-w-lg text-center">
             <CardHeader>
-              <CardTitle>Create your first profile</CardTitle>
+              <CardTitle>Create your profile</CardTitle>
               <CardDescription>
                 Your details stay in this browser. Already have a backup file? Import it.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap justify-center gap-2">
-              <Button onClick={() => setEditing("new")}><PlusIcon /> New profile</Button>
+              <Button onClick={() => setEditing("new")}><PlusIcon /> Create profile</Button>
               <ImportButton />
             </CardContent>
           </Card>
         )}
-        <HistoryCard records={history} profileNames={new Map(state.profiles.map((p) => [p.id, profileLabel(state.profiles, p)]))} />
+        <HistoryCard records={history} />
       </main>
 
       {editing && (

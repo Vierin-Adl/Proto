@@ -42,19 +42,6 @@ export function saveProfile(state: ProfileState, fields: ProfileFields, id?: str
   };
 }
 
-export function duplicateProfile(state: ProfileState, id: string): ProfileState {
-  const source = state.profiles.find((p) => p.id === id);
-  if (!source) return state;
-  const { id: _id, createdAt: _created, updatedAt: _updated, ...fields } = source; // eslint-disable-line @typescript-eslint/no-unused-vars
-  return saveProfile(state, fields);
-}
-
-/** What the profile selector shows: the person's name, numbered when repeated. */
-export function profileLabel(profiles: Profile[], profile: Profile): string {
-  const same = profiles.filter((p) => p.fullName === profile.fullName);
-  return same.length > 1 ? `${profile.fullName} (${same.indexOf(same.find((p) => p.id === profile.id)!) + 1})` : profile.fullName;
-}
-
 export function deleteProfile(state: ProfileState, id: string): ProfileState {
   const profiles = state.profiles.filter((p) => p.id !== id);
   return {
@@ -73,22 +60,17 @@ export function exportProfiles(profiles: Profile[]): string {
   return JSON.stringify({ app: "rtb-protocol-generator", version: 1, profiles }, null, 2);
 }
 
-/** Adds the profiles from a backup. Existing profiles are never overwritten. */
-export function importProfiles(state: ProfileState, json: string): { state: ProfileState; count: number } {
+/**
+ * One computer holds one profile, so a backup replaces the current one. The current
+ * id is kept: the Gmail connection and the duplicate-send guard are tied to it.
+ */
+export function importProfile(state: ProfileState, json: string): ProfileState {
   let parsed: z.infer<typeof exportSchema>;
   try {
     parsed = exportSchema.parse(JSON.parse(json));
   } catch {
     throw new Error("This is not a valid RTB Protocol Generator profile backup.");
   }
-  const taken = new Set(state.profiles.map((p) => p.id));
-  const added = parsed.profiles.map((profile) => {
-    const id = taken.has(profile.id) ? crypto.randomUUID() : profile.id;
-    taken.add(id);
-    return { ...profile, id };
-  });
-  return {
-    state: { profiles: [...state.profiles, ...added], activeId: state.activeId ?? added[0].id },
-    count: added.length,
-  };
+  const id = state.activeId ?? parsed.profiles[0].id;
+  return { profiles: [{ ...parsed.profiles[0], id }], activeId: id };
 }

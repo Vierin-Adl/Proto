@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useTheme } from "next-themes";
 import { useState } from "react";
 import { useForm, type FieldErrors } from "react-hook-form";
 import { toast } from "sonner";
@@ -23,7 +22,6 @@ export function SettingsDialog({
   profiles: Profile[];
   onClose: () => void;
 }) {
-  const { theme, setTheme } = useTheme();
   const form = useForm<Settings>({ resolver: zodResolver(settingsFormSchema), defaultValues: settings });
 
   const { errors } = form.formState;
@@ -71,15 +69,6 @@ export function SettingsDialog({
               <Field label="Default city of issue" error={errors.issueCity?.message}>
                 {(id) => <Input id={id} {...form.register("issueCity")} />}
               </Field>
-              <Field label="Theme">
-                {(id) => (
-                  <NativeSelect id={id} value={theme ?? "system"} onChange={(e) => setTheme(e.target.value)}>
-                    <option value="system">System</option>
-                    <option value="light">Light</option>
-                    <option value="dark">Dark</option>
-                  </NativeSelect>
-                )}
-              </Field>
               <Field label="Default email subject (new profiles)" error={errors.emailSubject?.message} className="sm:col-span-2">
                 {(id) => <Input id={id} {...form.register("emailSubject")} />}
               </Field>
@@ -105,7 +94,7 @@ export function SettingsDialog({
                 The file contains personal data (name, address, NIP). Store and share it accordingly.
               </p>
               <div className="flex flex-wrap gap-2">
-                <ExportButton profiles={profiles} label="Export all" filename="rtb-profiles.json" />
+                <ExportButton profiles={profiles} label="Export profile" filename="rtb-profile.json" />
                 <ImportButton />
               </div>
             </div>

@@ -1,63 +1,106 @@
 "use client";
 
-import { CopyIcon, MailIcon, PencilIcon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react";
+import { LogOutIcon, MailIcon, MoonIcon, PencilIcon, SettingsIcon, SunIcon, Trash2Icon, UserIcon } from "lucide-react";
+import { useTheme } from "next-themes";
+import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { profileLabel, type ProfileState } from "@/lib/profiles/profiles";
-import { NativeSelect } from "./fields";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { Profile } from "@/lib/profiles/schema";
 import type { GmailStatus } from "./use-gmail";
 
-export function Header({
-  state, gmail, onSelect, onNew, onEdit, onDuplicate, onDelete, onDisconnect, onSettings,
+/** A status dot and one "Gmail" button, whatever the state. */
+function GmailButton({
+  profileId, gmail, onDisconnect,
 }: {
-  state: ProfileState;
+  profileId: string | null;
   gmail: GmailStatus | null;
-  onSelect: (id: string) => void;
-  onNew: () => void;
+  onDisconnect: () => void;
+}) {
+  const email = gmail?.email;
+  const state = email ? `connected as ${email}` : "not connected";
+  const content = (
+    <>
+      <span aria-hidden className={`size-2 rounded-full ${email ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
+      <MailIcon /> Gmail
+      <span className="sr-only">: {state}</span>
+    </>
+  );
+
+  if (email)
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="outline" title={state} />}>{content}</DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-auto min-w-44">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{email}</DropdownMenuLabel>
+          </DropdownMenuGroup>
+          <DropdownMenuItem onClick={onDisconnect}><LogOutIcon /> Disconnect</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+
+  if (profileId && gmail?.configured)
+    // A full navigation: this route redirects to Google.
+    return (
+      <a href={`/api/auth/google/start?profile=${profileId}`} title="Connect Gmail" className={buttonVariants({ variant: "outline" })}>
+        {content}
+      </a>
+    );
+
+  return (
+    <Button
+      variant="outline"
+      disabled={!gmail}
+      onClick={() =>
+        toast.info(profileId ? "Gmail is not set up on the server yet (Google keys are missing)." : "Create your profile first.")
+      }
+    >
+      {content}
+    </Button>
+  );
+}
+
+export function Header({
+  profile, gmail, onEdit, onDelete, onDisconnect, onSettings,
+}: {
+  profile: Profile | null;
+  gmail: GmailStatus | null;
   onEdit: () => void;
-  onDuplicate: () => void;
   onDelete: () => void;
   onDisconnect: () => void;
   onSettings: () => void;
 }) {
-  const active = state.activeId !== null;
+  const { resolvedTheme, setTheme } = useTheme();
   return (
     <header className="border-b bg-card">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <div className="mr-auto text-lg font-semibold">Proto</div>
 
-        <div className="flex w-full items-center gap-1 sm:w-auto">
-          <NativeSelect aria-label="Active profile" className="sm:w-48" value={state.activeId ?? ""}
-            disabled={!active} onChange={(e) => onSelect(e.target.value)}>
-            {!active && <option value="">No profile</option>}
-            {state.profiles.map((p) => <option key={p.id} value={p.id}>{profileLabel(state.profiles, p)}</option>)}
-          </NativeSelect>
-          <Button variant="ghost" size="icon" aria-label="New profile" title="New profile" onClick={onNew}><PlusIcon /></Button>
-          <Button variant="ghost" size="icon" aria-label="Edit profile" title="Edit profile" disabled={!active} onClick={onEdit}><PencilIcon /></Button>
-          <Button variant="ghost" size="icon" aria-label="Duplicate profile" title="Duplicate profile" disabled={!active} onClick={onDuplicate}><CopyIcon /></Button>
-          <Button variant="ghost" size="icon" aria-label="Delete profile" title="Delete profile" disabled={!active} onClick={onDelete}><Trash2Icon /></Button>
-        </div>
+        {profile && (
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" aria-label="Profile menu" />}>
+              <UserIcon />
+              <span className="max-w-48 truncate">{profile.fullName}</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem onClick={onEdit}><PencilIcon /> Edit profile</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                <Trash2Icon /> Delete profile
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
 
-        <div className="flex items-center gap-2 text-sm">
-          <span aria-hidden className={`size-2 rounded-full ${gmail?.email ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
-          {!active ? (
-            <span className="text-muted-foreground">Create a profile to connect Gmail</span>
-          ) : !gmail ? (
-            <span className="text-muted-foreground">Checking Gmail…</span>
-          ) : gmail.email ? (
-            <>
-              <span className="max-w-48 truncate" title={gmail.email}>{gmail.email}</span>
-              <Button variant="outline" size="sm" onClick={onDisconnect}>Disconnect</Button>
-            </>
-          ) : gmail.configured ? (
-            // A full navigation: this route redirects to Google.
-            <a href={`/api/auth/google/start?profile=${state.activeId}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              <MailIcon /> Connect Gmail
-            </a>
-          ) : (
-            <span className="text-muted-foreground">Gmail not configured on server</span>
-          )}
-        </div>
+        <GmailButton profileId={profile?.id ?? null} gmail={gmail} onDisconnect={onDisconnect} />
 
+        <Button variant="outline" size="icon" aria-label="Toggle dark theme" title="Toggle dark theme"
+          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
+          <MoonIcon className="dark:hidden" />
+          <SunIcon className="hidden dark:block" />
+        </Button>
         <Button variant="outline" size="icon" aria-label="Settings" title="Settings" onClick={onSettings}><SettingsIcon /></Button>
       </div>
     </header>

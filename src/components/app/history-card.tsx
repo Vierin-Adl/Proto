@@ -16,7 +16,7 @@ function statusOf(record: SendRecord) {
   return { label: record.status === "sending" ? "Sending / unconfirmed" : "Unconfirmed", variant: "outline" as const };
 }
 
-export function HistoryCard({ records, profileNames }: { records: SendRecord[]; profileNames: Map<string, string> }) {
+export function HistoryCard({ records }: { records: SendRecord[] }) {
   async function download(record: SendRecord) {
     const pdf = await loadPdf(record.id).catch(() => undefined);
     if (pdf) downloadBlob(pdf, record.filename);
@@ -38,7 +38,7 @@ export function HistoryCard({ records, profileNames }: { records: SendRecord[]; 
           <Table>
             <TableHeader>
               <TableRow>
-                {["Period", "Profile", "File", "Recipient", "Sent at", "Status", "Gmail message ID", ""].map((head, i) => (
+                {["Period", "File", "Recipient", "Sent at", "Status", "Gmail message ID", ""].map((head, i) => (
                   <TableHead key={i}>{head || <span className="sr-only">Download</span>}</TableHead>
                 ))}
               </TableRow>
@@ -49,7 +49,6 @@ export function HistoryCard({ records, profileNames }: { records: SendRecord[]; 
                 return (
                   <TableRow key={record.id}>
                     <TableCell>{String(record.month).padStart(2, "0")}.{record.year}</TableCell>
-                    <TableCell>{profileNames.get(record.profileId) ?? `${record.profileName} (deleted)`}</TableCell>
                     <TableCell>{record.filename}</TableCell>
                     <TableCell>{record.recipient}</TableCell>
                     <TableCell>{new Date(record.sentAt).toLocaleString()}</TableCell>

@@ -4,7 +4,7 @@ import { defaultMonth, periodFor } from "@/lib/dates/period";
 import { fillTemplate } from "@/lib/email/template";
 import { findPriorSends, type SendRecord } from "@/lib/history/history";
 import { amountInWords, formatAmount } from "@/lib/money/amount";
-import { deleteProfile, duplicateProfile, EMPTY_PROFILES, exportProfiles, importProfiles, newProfileFields, profileLabel, saveProfile } from "@/lib/profiles/profiles";
+import { deleteProfile, EMPTY_PROFILES, exportProfiles, importProfile, newProfileFields, saveProfile } from "@/lib/profiles/profiles";
 import { profileFieldsSchema } from "@/lib/profiles/schema";
 import { DEFAULT_SETTINGS, settingsSchema } from "@/lib/settings";
 import { sample } from "./sample";
@@ -72,21 +72,20 @@ describe("profiles", () => {
     expect([empty.monthlyAmount, empty.monthlyHours]).toEqual([1000, 160]);
   });
 
-  it("creates, edits, duplicates, deletes, exports and imports", () => {
+  it("creates, edits, deletes, exports and imports the single profile", () => {
     let state = saveProfile(EMPTY_PROFILES, fields);
     const id = state.activeId!;
     state = saveProfile(state, { ...fields, city: "Kraków" }, id);
     expect(state.profiles).toHaveLength(1);
-    state = duplicateProfile(state, id);
-    expect(state.profiles.map((p) => profileLabel(state.profiles, p))).toEqual([`${fields.fullName} (1)`, `${fields.fullName} (2)`]);
 
-    const imported = importProfiles(state, exportProfiles(state.profiles));
-    expect(imported.count).toBe(2);
-    expect(new Set(imported.state.profiles.map((p) => p.id)).size).toBe(4);
+    const backup = exportProfiles(state.profiles);
+    state = saveProfile(state, { ...fields, city: "Gdańsk" }, id);
+    state = importProfile(state, backup.replace(id, "other-computer"));
+    expect(state.profiles.map((p) => [p.id, p.city])).toEqual([[id, "Kraków"]]);
+    expect(importProfile(EMPTY_PROFILES, backup).activeId).toBe(id);
 
-    state = deleteProfile(state, state.activeId!);
-    expect(state.activeId).toBe(id);
-    expect(() => importProfiles(state, '{"profiles":[]}')).toThrow(/not a valid/);
+    expect(deleteProfile(state, id)).toEqual(EMPTY_PROFILES);
+    expect(() => importProfile(state, '{"profiles":[]}')).toThrow(/not a valid/);
   });
 });
 

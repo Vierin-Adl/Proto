@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { DownloadIcon, UploadIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { exportProfiles, importProfiles } from "@/lib/profiles/profiles";
+import { exportProfiles, importProfile } from "@/lib/profiles/profiles";
 import type { Profile } from "@/lib/profiles/schema";
 import { profileStore } from "@/lib/store";
 import { downloadBlob } from "./download";
@@ -17,13 +17,11 @@ export function ImportButton() {
     try {
       if (file.size > 1_000_000) throw new Error("This file is too large to be a profile backup.");
       const json = await file.text();
-      let count = 0;
-      profileStore.update((state) => {
-        const result = importProfiles(state, json);
-        count = result.count;
-        return result.state;
-      });
-      toast.success(`Imported ${count} profile(s).`);
+      const next = importProfile(profileStore.read(), json); // validates before asking
+      if (profileStore.read().activeId && !window.confirm("Replace your current profile with the one from this file?"))
+        return;
+      profileStore.update(() => next);
+      toast.success("Profile imported.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Import failed.");
     }
@@ -32,7 +30,7 @@ export function ImportButton() {
   return (
     <>
       <Button variant="outline" onClick={() => fileRef.current?.click()}>
-        <UploadIcon /> Import profiles
+        <UploadIcon /> Import profile
       </Button>
       <input
         ref={fileRef}
