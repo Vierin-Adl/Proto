@@ -3,10 +3,11 @@ import { easterSunday, polishHolidays } from "@/lib/dates/holidays";
 import { defaultMonth, periodFor } from "@/lib/dates/period";
 import { fillTemplate } from "@/lib/email/template";
 import { findPriorSends, type SendRecord } from "@/lib/history/history";
-import { amountInWords, formatAmount } from "@/lib/money/amount";
-import { deleteProfile, EMPTY_PROFILES, exportProfiles, importProfile, newProfileFields, saveProfile } from "@/lib/profiles/profiles";
+import { extrasKey, parseExtras, setExtras } from "@/lib/extras";
+import { amountInWords, formatAmount, formatDocumentAmount } from "@/lib/money/amount";
+import { backupCompanies, deleteProfile, EMPTY_PROFILES, exportProfiles, importProfile, newProfileFields, saveProfile } from "@/lib/profiles/profiles";
 import { profileFieldsSchema } from "@/lib/profiles/schema";
-import { DEFAULT_SETTINGS, settingsSchema } from "@/lib/settings";
+import { adoptContractDates, DEFAULT_SETTINGS, settingsSchema } from "@/lib/settings";
 import { sample } from "./sample";
 
 describe("Polish calendar", () => {
@@ -55,6 +56,7 @@ describe("amounts", () => {
   it("formats digits", () => {
     expect(formatAmount(1000)).toBe("1000");
     expect(formatAmount(1234.5)).toBe("1234,50");
+    expect([2105.5, 2105.05, 23450, 350].map(formatDocumentAmount)).toEqual(["2105,5", "2105,05", "23 450", "350"]);
   });
 });
 
@@ -91,14 +93,40 @@ describe("profiles", () => {
 
 describe("settings", () => {
   it("fills company data into settings saved before it existed, keeping the rest", () => {
-    const stored = settingsSchema.parse({ issueCity: "Łódź", clientNip: "bad" });
+    const stored = settingsSchema.parse({ issueCity: "Łódź", companies: "bad" });
     expect(stored).toEqual({ ...DEFAULT_SETTINGS, issueCity: "Łódź" });
+  });
+});
+
+describe("additional payments", () => {
+  it("are kept per company and month, including a row still being typed", () => {
+    const key = extrasKey("adlook", 2026, 10);
+    const all = setExtras({}, key, [350, Number.NaN]);
+    expect(parseExtras(JSON.parse(JSON.stringify(all)))[key]).toEqual([350, Number.NaN]);
+    expect(all[extrasKey("rtb", 2026, 10)]).toBeUndefined();
+    expect(all[extrasKey("adlook", 2026, 11)]).toBeUndefined();
+    expect(setExtras(all, key, [])).toEqual({});
+  });
+});
+
+describe("contract dates", () => {
+  it("travel with a backup", () => {
+    const companies = adoptContractDates(DEFAULT_SETTINGS, { adlookContractDate: "2025-04-25" }).companies;
+    const backup = exportProfiles(saveProfile(EMPTY_PROFILES, sample.profile).profiles, companies);
+    expect(backupCompanies(backup)).toEqual(companies);
+    expect(backupCompanies(exportProfiles(saveProfile(EMPTY_PROFILES, sample.profile).profiles))).toBeUndefined();
+  });
+
+  it("moves old profile dates into the company settings without overwriting", () => {
+    const moved = adoptContractDates(DEFAULT_SETTINGS, { contractDate: "2024-07-01", adlookContractDate: "bad" });
+    expect([moved.companies.rtb.contractDate, moved.companies.adlook.contractDate]).toEqual(["2024-07-01", ""]);
+    expect(adoptContractDates(moved, { contractDate: "2020-01-01" }).companies.rtb.contractDate).toBe("2024-07-01");
   });
 });
 
 describe("history and templates", () => {
   const record = (status: SendRecord["status"]) =>
-    ({ profileId: "a", year: 2027, month: 1, status }) as SendRecord;
+    ({ profileId: "a", company: "rtb", year: 2027, month: 1, status }) as SendRecord;
 
   it("blocks duplicates unless the earlier attempt definitely failed", () => {
     expect(findPriorSends([record("failed")], "a", 2027, 1)).toHaveLength(0);

@@ -6,9 +6,13 @@
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
 import { formatPl, type IsoDate } from "@/lib/dates/period";
-import { amountInWords, formatAmount } from "@/lib/money/amount";
+import type { CompanyId } from "@/lib/companies";
+import { amountInWords, formatDocumentAmount } from "@/lib/money/amount";
 
 export interface ProtocolData {
+  company: CompanyId;
+  /** Additional remuneration, listed under "Dodatkowe uwagi". */
+  extras: number[];
   issueCity: string;
   issueDate: IsoDate;
   contractDate: IsoDate;
@@ -31,8 +35,26 @@ const RIGHT_EDGE = 528.35;
 const PARAGRAPH_WIDTH = 454; // reproduces the line breaks of the original
 const LINE = 13.278;
 const INK = rgb(0, 0, 0.039);
-const CLIENT_LINES = [599.031, 585.697, 572.364, 559.03];
-const CONTRACTOR_LINES = [521.03, 507.696, 494.363, 481.029];
+const INDENTED = 69.064;
+/** Nothing may run into the signature lines below this height. */
+const LOWEST_LINE = 188;
+export const MAX_EXTRAS = 3;
+
+/** Vertical positions measured on each company's original protocol. */
+const LAYOUT: Record<CompanyId, { client: number[]; contractor: number[]; paragraph: number; hoursSuffix: string }> = {
+  rtb: {
+    client: [599.031, 585.697, 572.364, 559.03],
+    contractor: [521.03, 507.696, 494.363, 481.029],
+    paragraph: 393.807,
+    hoursSuffix: "",
+  },
+  adlook: {
+    client: [601.5, 587.5, 573.5, 559.5],
+    contractor: [507.37, 494.03, 480.7, 467.36],
+    paragraph: 380.14,
+    hoursSuffix: ".",
+  },
+};
 
 export function wrapText(text: string, font: PDFFont, size: number, width: number): string[] {
   const lines: string[] = [];
@@ -63,26 +85,43 @@ export async function generateProtocol(data: ProtocolData, assets: ProtocolAsset
   draw(issue, RIGHT_EDGE - font.widthOfTextAtSize(issue, SIZE), 762.281);
   draw(formatPl(data.contractDate), 162.94, 648.885);
 
+  const layout = LAYOUT[data.company];
   const party = (p: ProtocolData["client"]) => [p.name, p.street, `${p.postalCode} ${p.city}`, `NIP: ${p.nip}`];
-  party(data.client).forEach((line, i) => draw(line, LEFT, CLIENT_LINES[i]));
+  party(data.client).forEach((line, i) => draw(line, LEFT, layout.client[i]));
   party({ ...data.contractor, name: data.contractor.fullName }).forEach((line, i) =>
-    draw(line, LEFT, CONTRACTOR_LINES[i]),
+    draw(line, LEFT, layout.contractor[i]),
   );
 
-  const paragraph =
+  /** Wraps the text from y downwards and returns the height of its last line. */
+  const block = (text: string, x: number, y: number) => {
+    const lines = wrapText(text, font, SIZE, PARAGRAPH_WIDTH);
+    lines.forEach((line, i) => draw(line, x, y - i * LINE));
+    return y - (lines.length - 1) * LINE;
+  };
+  const words = (amount: number) => `(słownie: ${amountInWords(amount)}) złotych netto.`;
+
+  let y = block(
     `Wynagrodzenie za wykonane usługi za okres od ${formatPl(data.periodStart)} do ${formatPl(data.periodEnd)} ` +
-    `zgodnie z umową wynosi ${formatAmount(data.amount)}zł (słownie: ${amountInWords(data.amount)}) złotych netto.`;
-  let y = 393.807;
-  for (const line of wrapText(paragraph, font, SIZE, PARAGRAPH_WIDTH)) {
-    draw(line, LEFT, y);
-    y -= LINE;
-  }
-  const lastLine = y + LINE;
-  draw(
-    `Liczba godzin świadczenia usług w powyższym okresie wyniosła: ${String(data.hours).replace(".", ",")}`,
-    69.064,
-    lastLine - 25.972,
+      `zgodnie z umową wynosi ${formatDocumentAmount(data.amount)}zł ${words(data.amount)}`,
+    LEFT,
+    layout.paragraph,
   );
+  y = block(
+    `Liczba godzin świadczenia usług w powyższym okresie wyniosła: ${String(data.hours).replace(".", ",")}${layout.hoursSuffix}`,
+    INDENTED,
+    y - 25.972,
+  );
+  if (data.extras.length) {
+    y = block("Dodatkowe uwagi:", INDENTED, y - 26.56);
+    for (const extra of data.extras) {
+      y = block(
+        `dodatkowe wynagrodzenie zgodnie z umową wyniosło ${formatDocumentAmount(extra)} zł ${words(extra)}`,
+        INDENTED,
+        y - LINE,
+      );
+    }
+  }
+  if (y < LOWEST_LINE) throw new Error("The text does not fit on one page. Remove an additional payment.");
 
   pdf.setTitle(`Protokół z wykonania usługi ${data.periodEnd.slice(5, 7)}.${data.periodEnd.slice(0, 4)}`);
   pdf.setAuthor(data.contractor.fullName);

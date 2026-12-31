@@ -3,10 +3,11 @@
 /** localStorage-backed state shared by the whole UI (and kept in sync across tabs). */
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
+import { parseExtras, type ExtrasByPeriod } from "./extras";
 import { sendRecordSchema, type SendRecord } from "./history/history";
 import { EMPTY_PROFILES, type ProfileState } from "./profiles/profiles";
 import { profileSchema } from "./profiles/schema";
-import { DEFAULT_SETTINGS, settingsSchema, upgradeBody, upgradeSubject, type Settings } from "./settings";
+import { adoptContractDates, DEFAULT_SETTINGS, settingsSchema, upgradeBody, upgradeSubject, type Settings } from "./settings";
 
 function createStore<T>(key: string, fallback: T, parse: (data: unknown) => T) {
   const listeners = new Set<() => void>();
@@ -78,3 +79,21 @@ export const settingsStore = createStore<Settings>("rtb.settings.v1", DEFAULT_SE
     emailBody: upgradeBody(settings.emailBody),
   };
 });
+
+export const extrasStore = createStore<ExtrasByPeriod>("rtb.extras.v1", {}, parseExtras);
+
+/** Runs before anything rewrites the stored profile and drops its old date fields. */
+function migrateContractDates() {
+  try {
+    const stored = JSON.parse(localStorage.getItem("rtb.profiles.v1") ?? "null");
+    const profile = stored?.profiles?.find((p: { id: string }) => p.id === stored.activeId) ?? stored?.profiles?.[0];
+    if (!profile || !(profile.contractDate || profile.adlookContractDate)) return;
+    const current = settingsStore.read();
+    const next = adoptContractDates(current, profile);
+    if (JSON.stringify(next) !== JSON.stringify(current)) settingsStore.update(() => next);
+  } catch {
+    // Unreadable storage: the dates can be entered in Settings.
+  }
+}
+
+if (typeof window !== "undefined") migrateContractDates();

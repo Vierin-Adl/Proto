@@ -4,9 +4,9 @@ import { useRef } from "react";
 import { DownloadIcon, UploadIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { exportProfiles, importProfile } from "@/lib/profiles/profiles";
+import { backupCompanies, exportProfiles, importProfile } from "@/lib/profiles/profiles";
 import type { Profile } from "@/lib/profiles/schema";
-import { profileStore } from "@/lib/store";
+import { profileStore, settingsStore } from "@/lib/store";
 import { downloadBlob } from "./download";
 
 export function ImportButton() {
@@ -21,6 +21,8 @@ export function ImportButton() {
       if (profileStore.read().activeId && !window.confirm("Replace your current profile with the one from this file?"))
         return;
       profileStore.update(() => next);
+      const companies = backupCompanies(json);
+      if (companies) settingsStore.update((settings) => ({ ...settings, companies }));
       toast.success("Profile imported.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Import failed.");
@@ -51,7 +53,7 @@ export function ExportButton({ profiles, label, filename }: { profiles: Profile[
     <Button
       variant="outline"
       disabled={!profiles.length}
-      onClick={() => downloadBlob(new Blob([exportProfiles(profiles)], { type: "application/json" }), filename)}
+      onClick={() => downloadBlob(new Blob([exportProfiles(profiles, settingsStore.read().companies)], { type: "application/json" }), filename)}
     >
       <DownloadIcon /> {label}
     </Button>

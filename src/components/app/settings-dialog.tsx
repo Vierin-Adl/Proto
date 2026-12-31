@@ -10,8 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { COMPANIES, COMPANY_IDS, type CompanyId } from "@/lib/companies";
 import type { Profile } from "@/lib/profiles/schema";
-import { settingsFormSchema, type Settings } from "@/lib/settings";
+import { settingsFormSchema, type Client, type Settings } from "@/lib/settings";
 import { settingsStore } from "@/lib/store";
 import { ExportButton, ImportButton } from "./backup";
 import { Field, NativeSelect } from "./fields";
@@ -30,12 +31,14 @@ export function SettingsDialog({
 
   /** Opens the tab that holds the first problem. */
   function showError(found: FieldErrors<Settings>) {
-    setTab(Object.keys(found)[0]?.startsWith("client") ? "company" : "mine");
+    setTab(Object.keys(found)[0] === "companies" ? "company" : "mine");
   }
 
-  const company = (name: keyof Settings, label: string, className?: string) => (
-    <Field label={label} error={errors[name]?.message} className={className}>
-      {(id) => <Input id={id} aria-invalid={!!errors[name]} {...form.register(name)} />}
+  const clientField = (
+    company: CompanyId, key: keyof Client, label: string, className?: string, type?: string,
+  ) => (
+    <Field label={label} error={errors.companies?.[company]?.[key]?.message} className={className}>
+      {(id) => <Input id={id} type={type} {...form.register(`companies.${company}.${key}`)} />}
     </Field>
   );
 
@@ -80,13 +83,19 @@ export function SettingsDialog({
               </>}
             </TabsContent>
             <TabsContent value="company" keepMounted className="grid gap-3 pt-3 sm:grid-cols-2">
-              {company("clientName", "Company name", "sm:col-span-2")}
-              {company("clientStreet", "Street and building number", "sm:col-span-2")}
-              {company("clientPostalCode", "Postal code")}
-              {company("clientCity", "City")}
-              {company("clientNip", "NIP")}
+              {COMPANY_IDS.map((company) => (
+                <fieldset key={company} className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+                  <legend className="mb-3 text-sm font-semibold">{COMPANIES[company].label}</legend>
+                  {clientField(company, "name", "Company name", "sm:col-span-2")}
+                  {clientField(company, "street", "Street and building number", "sm:col-span-2")}
+                  {clientField(company, "postalCode", "Postal code")}
+                  {clientField(company, "city", "City")}
+                  {clientField(company, "nip", "NIP")}
+                  {clientField(company, "contractDate", "Contract date (umowa z dnia)", undefined, "date")}
+                </fieldset>
+              ))}
               <p className="text-xs text-muted-foreground sm:col-span-2">
-                Printed as the client on every protocol, for all profiles in this browser.
+                Printed as the client on protocols for the company selected in the header.
               </p>
             </TabsContent>
           </form>

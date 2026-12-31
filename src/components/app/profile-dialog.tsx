@@ -1,14 +1,15 @@
 "use client";
 
 import { gmailSendingEnabled } from "@/lib/features";
+import { Fragment } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch, type Path } from "react-hook-form";
+import { useForm, type Path } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PLACEHOLDERS } from "@/lib/email/template";
-import { amountInWords } from "@/lib/money/amount";
+import { AMOUNT_FIELD, COMPANIES, COMPANY_IDS } from "@/lib/companies";
 import { profileFieldsSchema, type ProfileFields } from "@/lib/profiles/schema";
 import { Field } from "./fields";
 
@@ -22,7 +23,6 @@ export function ProfileDialog({
 }) {
   const form = useForm<ProfileFields>({ resolver: zodResolver(profileFieldsSchema), defaultValues: initial });
   const { errors } = form.formState;
-  const amount = useWatch({ control: form.control, name: "monthlyAmount" });
 
   // Full name follows first + last name until it is edited by hand.
   function syncFullName(field: "firstName" | "lastName", value: string) {
@@ -88,16 +88,14 @@ export function ProfileDialog({
             {input("city", "City")}
             {input("nip", "NIP", { inputMode: "numeric" })}
           </>)}
-          {section("Contract", <>
-            {input("contractDate", "Contract date", { type: "date" })}
+          {section("Monthly net amount (PLN)", <>
+            {COMPANY_IDS.map((company) => (
+              <Fragment key={company}>
+                {input(AMOUNT_FIELD[company], COMPANIES[company].label, { type: "number", step: "0.01", min: 0 })}
+              </Fragment>
+            ))}
           </>)}
-          {section("Financial", <>
-            {input("monthlyAmount", "Monthly net amount (PLN)", { type: "number", step: "0.01", min: 0 })}
-            {input("monthlyHours", "Monthly working hours", { type: "number", step: "0.5", min: 0 })}
-            <p className="text-sm text-muted-foreground sm:col-span-2">
-              In words: <span className="text-foreground">{amountInWords(amount) || "—"}</span>
-            </p>
-          </>)}
+          {section("Hours", input("monthlyHours", "Monthly working hours", { type: "number", step: "0.5", min: 0 }))}
           {gmailSendingEnabled() && section("Email", <>
             {input("recipientEmail", "Recipient email", { type: "email" }, "sm:col-span-2")}
             {input("emailSubject", "Subject", {}, "sm:col-span-2")}

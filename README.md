@@ -8,7 +8,7 @@ Next.js (App Router) · TypeScript · Tailwind · shadcn/ui · React Hook Form �
 
 ## Using it
 
-1. Create your profile (or import a backup file) — one per computer. It is stored only in your browser. The client company is the same for everyone and lives in **Settings → Company**.
+1. Create your profile (or import a backup file) — one per computer. It is stored only in your browser. Pick the company (RTB House or Adlook) in the header. Their details and your contract date with each live in **Settings → Company**; your monthly amounts are in your profile.
 2. Click **Connect Gmail** and sign in. You connect it once.
 3. Pick the month. Dates, amount in words and file name are filled in automatically.
 4. Check the preview, then press **Generate & Send** and confirm.
@@ -32,7 +32,7 @@ Without Google credentials everything except sending works.
 | `npm test` | Unit tests: calendar, amounts in words, profiles, PDF output, email encoding, send route |
 | `npm run typecheck` / `npm run lint` | Static checks |
 | `npm run build` | Production build |
-| `npm run build-template` | Rebuilds the PDF template from `private/original.pdf` |
+| `npm run build-template` | Rebuilds both PDF templates from `private/original.pdf` and `private/original-adlook.pdf` |
 
 ## Environment variables
 

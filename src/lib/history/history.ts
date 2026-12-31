@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { COMPANY_IDS, type CompanyId } from "@/lib/companies";
 
 export const sendRecordSchema = z.object({
   id: z.string(),
   profileId: z.string(),
   profileName: z.string(),
+  company: z.enum(COMPANY_IDS).catch("rtb"),
   year: z.number(),
   month: z.number(),
   filename: z.string(),
@@ -19,8 +21,10 @@ export const sendRecordSchema = z.object({
 export type SendRecord = z.infer<typeof sendRecordSchema>;
 
 /** Earlier attempts that may already have delivered this profile's protocol for the period. */
-export function findPriorSends(records: SendRecord[], profileId: string, year: number, month: number) {
+export function findPriorSends(
+  records: SendRecord[], profileId: string, year: number, month: number, company: CompanyId = "rtb",
+) {
   return records.filter(
-    (r) => r.profileId === profileId && r.year === year && r.month === month && r.status !== "failed",
+    (r) => r.profileId === profileId && r.year === year && r.month === month && r.company === company && r.status !== "failed",
   );
 }

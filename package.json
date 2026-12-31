@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build-template": "node scripts/build-template.mjs"
+    "build-template": "node scripts/build-template.mjs private/original.pdf public/template/rtb.pdf && node scripts/build-template.mjs private/original-adlook.pdf public/template/adlook.pdf"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

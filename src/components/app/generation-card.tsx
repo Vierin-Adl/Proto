@@ -1,22 +1,26 @@
 "use client";
 
+import { PlusIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MONTHS_PL, type DateMode } from "@/lib/dates/period";
+import type { CompanyId } from "@/lib/companies";
 import { amountInWords } from "@/lib/money/amount";
+import { MAX_EXTRAS } from "@/lib/pdf/generate";
 import type { Profile } from "@/lib/profiles/schema";
 import { resolveDraft, type Draft } from "./document";
 import { Field, NativeSelect } from "./fields";
 
 export function GenerationCard({
-  draft, profile, onChange,
+  draft, profile, company, onChange,
 }: {
+  company: CompanyId;
   draft: Draft;
   profile: Profile;
   onChange: (draft: Draft) => void;
 }) {
-  const values = resolveDraft(draft, profile);
+  const values = resolveDraft(draft, profile, company);
   const set = (change: Partial<Draft>) => onChange({ ...draft, ...change });
   // Changing the period or mode recalculates the dates.
   const setPeriod = (change: Partial<Draft>) => set({ ...change, start: undefined, end: undefined, issue: undefined });
@@ -83,6 +87,33 @@ export function GenerationCard({
           )}
         </Field>
         <p className="col-span-2 text-xs text-muted-foreground">{amountInWords(values.amount)}</p>
+        {draft.extras.map((extra, i) => {
+          const update = (value: number) => set({ extras: draft.extras.map((e, j) => (j === i ? value : e)) });
+          return (
+            <Field key={i} label={`Additional payment ${i + 1} (PLN)`} hint={amountInWords(extra)} className="col-span-2">
+              {(id) => (
+                <div className="flex gap-2">
+                  <Input id={id} type="number" step="0.01" min="0" value={shown(extra)}
+                    onChange={(e) => update(number(e.target.value))} />
+                  <Button variant="ghost" size="icon" aria-label={`Remove additional payment ${i + 1}`}
+                    onClick={() => set({ extras: draft.extras.filter((_, j) => j !== i) })}>
+                    <XIcon />
+                  </Button>
+                </div>
+              )}
+            </Field>
+          );
+        })}
+        {draft.extras.length > 0 && (
+          <p className="col-span-2 text-xs text-muted-foreground">
+            Saved for this company and month only. Other months start empty.
+          </p>
+        )}
+        {draft.extras.length < MAX_EXTRAS && (
+          <Button variant="outline" className="col-span-2" onClick={() => set({ extras: [...draft.extras, Number.NaN] })}>
+            <PlusIcon /> Add additional payment
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

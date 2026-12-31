@@ -1,22 +1,25 @@
+import type { CompanyId } from "@/lib/companies";
 import type { ProtocolAssets } from "./generate";
 
-let cached: Promise<ProtocolAssets> | null = null;
+const cache = new Map<string, Promise<ArrayBuffer>>();
 
-async function fetchBytes(url: string): Promise<ArrayBuffer> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Could not load ${url} (${response.status}).`);
-  return response.arrayBuffer();
+function fetchBytes(url: string): Promise<ArrayBuffer> {
+  let request = cache.get(url);
+  if (!request) {
+    request = fetch(url).then((response) => {
+      if (!response.ok) throw new Error(`Could not load ${url} (${response.status}).`);
+      return response.arrayBuffer();
+    });
+    request.catch(() => cache.delete(url));
+    cache.set(url, request);
+  }
+  return request;
 }
 
-export function loadAssets(): Promise<ProtocolAssets> {
-  cached ??= Promise.all([
-    fetchBytes("/template/protocol-template.pdf"),
+export async function loadAssets(company: CompanyId): Promise<ProtocolAssets> {
+  const [template, font] = await Promise.all([
+    fetchBytes(`/template/${company}.pdf`),
     fetchBytes("/fonts/LiberationSans-Regular.ttf"),
-  ])
-    .then(([template, font]) => ({ template, font }))
-    .catch((error) => {
-      cached = null;
-      throw error;
-    });
-  return cached;
+  ]);
+  return { template, font };
 }

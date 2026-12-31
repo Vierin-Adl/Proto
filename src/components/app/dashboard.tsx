@@ -10,8 +10,10 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { defaultMonth } from "@/lib/dates/period";
+import type { CompanyId } from "@/lib/companies";
+import { extrasKey, setExtras } from "@/lib/extras";
 import { emailValues, fillTemplate } from "@/lib/email/template";
 import { findPriorSends, type SendRecord } from "@/lib/history/history";
 import { loadAssets } from "@/lib/pdf/assets";
@@ -20,7 +22,7 @@ import { generateProtocol, type ProtocolData } from "@/lib/pdf/generate";
 import { deleteProfile, newProfileFields, saveProfile, type ProfileState } from "@/lib/profiles/profiles";
 import type { Profile } from "@/lib/profiles/schema";
 import type { Settings } from "@/lib/settings";
-import { historyStore, profileStore, settingsStore } from "@/lib/store";
+import { extrasStore, historyStore, profileStore, settingsStore } from "@/lib/store";
 import { ImportButton } from "./backup";
 import { buildProtocol, type Draft } from "./document";
 import { downloadBlob } from "./download";
@@ -49,7 +51,7 @@ export function Dashboard() {
 }
 
 async function createPdf(data: ProtocolData): Promise<Blob> {
-  const bytes = await generateProtocol(data, await loadAssets());
+  const bytes = await generateProtocol(data, await loadAssets(data.company));
   return new Blob([bytes as BlobPart], { type: "application/pdf" });
 }
 
@@ -73,6 +75,8 @@ function Loaded({ state, history, settings }: { state: ProfileState; history: Se
         gmail={gmail.status}
         onEdit={() => setEditing("edit")}
         onDelete={() => setDeleting(profile)}
+        company={settings.company}
+        onCompany={(company) => settingsStore.update((s) => ({ ...s, company }))}
         onDisconnect={gmail.disconnect}
         onSettings={() => setShowSettings(true)}
       />
@@ -156,14 +160,33 @@ function Workspace({
   gmail: ReturnType<typeof useGmail>;
   onEdit: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>(() => ({ ...defaultMonth(new Date()), mode: settings.dateMode }));
+  const { company } = settings;
+  // The selected month stays when switching companies; typed amounts are per company.
+  const [base, setBase] = useState<Omit<Draft, "amount" | "extras">>(() => ({
+    ...defaultMonth(new Date()),
+    mode: settings.dateMode,
+  }));
+  const [amounts, setAmounts] = useState<Partial<Record<CompanyId, number>>>({});
+  const allExtras = extrasStore.useValue();
+  const period = extrasKey(company, base.year, base.month);
+  const draft = useMemo<Draft>(
+    () => ({ ...base, amount: amounts[company], extras: allExtras?.[period] ?? [] }),
+    [base, amounts, company, allExtras, period],
+  );
+
+  function setDraft({ amount, extras, ...rest }: Draft) {
+    setBase(rest);
+    if (amount !== draft.amount) setAmounts((current) => ({ ...current, [company]: amount }));
+    if (extras !== draft.extras) extrasStore.update((all) => setExtras(all, period, extras));
+  }
+
   const [attempt, setAttempt] = useState(0);
   const [preview, setPreview] = useState<{ key: string; pdf?: Blob; error?: string } | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
 
   const result = useMemo(() => buildProtocol(draft, profile, settings), [draft, profile, settings]);
-  const filename = protocolFilename(draft.year, draft.month);
+  const filename = protocolFilename(settings.company, draft.year, draft.month);
   const dataKey = result.data ? `${attempt}:${JSON.stringify(result.data)}` : "";
   const current = preview?.key === dataKey ? preview : null;
 
@@ -173,7 +196,9 @@ function Workspace({
     const timer = setTimeout(() => {
       createPdf(result.data).then(
         (pdf) => !cancelled && setPreview({ key: dataKey, pdf }),
-        () => !cancelled && setPreview({ key: dataKey, error: "Could not generate the PDF." }),
+        (error) =>
+          !cancelled &&
+          setPreview({ key: dataKey, error: error instanceof Error ? error.message : "Could not generate the PDF." }),
       );
     }, 250);
     return () => {
@@ -202,9 +227,9 @@ function Workspace({
       });
       setPending({
         period: { start: result.data.periodStart, end: result.data.periodEnd },
-        prior: findPriorSends(historyStore.read(), profile.id, draft.year, draft.month),
+        prior: findPriorSends(historyStore.read(), profile.id, draft.year, draft.month, settings.company),
         mail: {
-          profileId: profile.id, profileName: profile.fullName,
+          profileId: profile.id, profileName: profile.fullName, company: settings.company,
           year: draft.year, month: draft.month, filename, pdf,
           to: profile.recipientEmail,
           subject: fillTemplate(profile.emailSubject, values),
@@ -218,12 +243,12 @@ function Workspace({
     }
   }
 
-  const alreadySent = findPriorSends(history, profile.id, draft.year, draft.month).some((r) => r.status === "sent");
+  const alreadySent = findPriorSends(history, profile.id, draft.year, draft.month, settings.company).some((r) => r.status === "sent");
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">
       <div className="flex flex-col gap-4">
-        <GenerationCard draft={draft} profile={profile} onChange={setDraft} />
+        <GenerationCard draft={draft} profile={profile} company={settings.company} onChange={setDraft} />
         {result.errors && (
           <Alert variant="destructive">
             <AlertTitle>Fix these before generating</AlertTitle>
@@ -235,15 +260,10 @@ function Workspace({
         {gmailSendingEnabled() && alreadySent && (
           <p className="text-sm text-muted-foreground">A protocol for this month has already been sent from this profile.</p>
         )}
-        {gmailSendingEnabled() ? (
+        {gmailSendingEnabled() && (
           <Button size="lg" className="h-12 text-base font-semibold" disabled={!result.data || preparing} onClick={generateAndSend}>
             {preparing ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
             Generate &amp; Send
-          </Button>
-        ) : (
-          <Button size="lg" className="h-12 text-base font-semibold" disabled={!current?.pdf}
-            onClick={() => downloadBlob(current!.pdf!, filename)}>
-            <DownloadIcon /> Download PDF
           </Button>
         )}
       </div>
@@ -252,14 +272,14 @@ function Workspace({
         <CardHeader>
           <CardTitle>Preview</CardTitle>
           <CardDescription className="break-all">{filename}</CardDescription>
+          <CardAction>
+            <Button disabled={!current?.pdf} onClick={() => downloadBlob(current!.pdf!, filename)}>
+              <DownloadIcon /> Download PDF
+            </Button>
+          </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-2">
-            {gmailSendingEnabled() && (
-              <Button variant="outline" disabled={!current?.pdf} onClick={() => downloadBlob(current!.pdf!, filename)}>
-                <DownloadIcon /> Download PDF
-              </Button>
-            )}
             <Button variant="outline" disabled={!result.data} onClick={() => setAttempt((n) => n + 1)}>
               <RefreshCwIcon /> Regenerate PDF
             </Button>

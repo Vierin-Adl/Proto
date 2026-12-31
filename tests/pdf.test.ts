@@ -5,10 +5,12 @@ import { protocolFilename } from "@/lib/pdf/filename";
 import { generateProtocol, type ProtocolData } from "@/lib/pdf/generate";
 import { sample } from "./sample";
 
-const assets = {
-  template: readFileSync("public/template/protocol-template.pdf"),
+const load = (company: string) => ({
+  template: readFileSync(`public/template/${company}.pdf`),
   font: readFileSync("public/fonts/LiberationSans-Regular.ttf"),
-};
+});
+const assets = load("rtb");
+const adlook = load("adlook");
 
 async function read(bytes: Uint8Array) {
   const doc = await getDocument({ data: new Uint8Array(bytes) }).promise;
@@ -27,10 +29,34 @@ async function read(bytes: Uint8Array) {
 }
 
 describe("PDF", () => {
-  it("template contains only fixed wording", async () => {
-    const template = await read(assets.template);
+  it.each(["rtb", "adlook"])("the %s template contains only fixed wording", async (company) => {
+    const template = await read(load(company).template);
     expect(template.annotations).toEqual([]);
     expect(template.text).not.toMatch(/\d/);
+  });
+
+  it("lays out the Adlook protocol with its additional payments", async () => {
+    const data: ProtocolData = { ...sample.data, company: "adlook", amount: 23450, extras: [350, 2105.5] };
+    const { text, items } = await read(await generateProtocol(data, adlook));
+    expect(text).toContain("wynosi 23 450zł (słownie: dwadzieścia trzy tysiące czterysta pięćdziesiąt złotych 00/100) złotych netto.");
+    expect(text).toContain("wyniosła: 160. Dodatkowe uwagi: dodatkowe wynagrodzenie zgodnie z umową wyniosło 350 zł");
+    expect(text).toContain("wyniosło 2105,5 zł (słownie: dwa tysiące sto pięć złotych 50/100) złotych netto.");
+    expect(items.find((i) => i.str === "Dodatkowe uwagi:")!.y).toBeCloseTo(301.06, 1);
+  });
+
+  it("fits three large additional payments above the signatures", async () => {
+    const extras = [44_444.44, 77_777.77, 99_999.99];
+    for (const [company, template] of [["rtb", assets], ["adlook", adlook]] as const) {
+      const { items } = await read(await generateProtocol({ ...sample.data, company, amount: 77_777.77, extras }, template));
+      const body = items.filter((i) => i.y < 400 && i.y > 175);
+      expect(Math.min(...body.map((i) => i.y))).toBeGreaterThanOrEqual(188);
+    }
+  });
+
+  it("refuses text that would run into the signatures", async () => {
+    const huge = 777_777_777.77;
+    const data: ProtocolData = { ...sample.data, company: "adlook", amount: huge, extras: [huge, huge, huge] };
+    await expect(generateProtocol(data, adlook)).rejects.toThrow(/does not fit/);
   });
 
   it("fills every dynamic field with Polish characters intact", async () => {
@@ -62,5 +88,6 @@ describe("PDF", () => {
     expect(Math.min(...paragraph.map((i) => i.y)) - hours.y).toBeGreaterThan(20);
   });
 
-  it("names the file", () => expect(protocolFilename(2027, 1)).toBe("Protokół RTB 01.2027.pdf"));
+  it("names the file", () => expect([protocolFilename("rtb", 2027, 1), protocolFilename("adlook", 2027, 1)])
+    .toEqual(["Protokół RTB 01.2027.pdf", "Protokół Adlook 01.2027.pdf"]));
 });

@@ -59,3 +59,11 @@ export function formatAmount(amount: number): string {
   const [zloty, grosze] = split(amount);
   return grosze ? `${zloty},${String(grosze).padStart(2, "0")}` : String(zloty);
 }
+
+/** As printed on the protocol: thousands are spaced from five digits up, e.g. "23 450". */
+export function formatDocumentAmount(amount: number): string {
+  const [zloty, decimals] = formatAmount(amount).split(",");
+  const grouped = zloty.length > 4 ? zloty.replace(/\B(?=(\d{3})+$)/g, " ") : zloty;
+  // The originals write 2105,5 rather than 2105,50.
+  return decimals ? `${grouped},${decimals.replace(/0$/, "")}` : grouped;
+}

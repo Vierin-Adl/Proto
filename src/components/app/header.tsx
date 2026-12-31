@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { COMPANIES, COMPANY_IDS, type CompanyId } from "@/lib/companies";
 import type { Profile } from "@/lib/profiles/schema";
 import type { GmailStatus } from "./use-gmail";
 
@@ -64,8 +65,10 @@ function GmailButton({
 }
 
 export function Header({
-  profile, gmail, onEdit, onDelete, onDisconnect, onSettings,
+  profile, company, onCompany, gmail, onEdit, onDelete, onDisconnect, onSettings,
 }: {
+  company: CompanyId;
+  onCompany: (company: CompanyId) => void;
   profile: Profile | null;
   gmail: GmailStatus | null;
   onEdit: () => void;
@@ -78,6 +81,20 @@ export function Header({
     <header className="border-b bg-card">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <div className="mr-auto text-lg font-semibold">Proto</div>
+
+        <div role="group" aria-label="Company" className="flex rounded-full border bg-muted p-0.5 text-sm">
+          {COMPANY_IDS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={company === id}
+              onClick={() => onCompany(id)}
+              className="cursor-pointer rounded-full px-3 py-1 text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-primary aria-pressed:font-medium aria-pressed:text-primary-foreground"
+            >
+              {COMPANIES[id].label}
+            </button>
+          ))}
+        </div>
 
         {profile && (
           <DropdownMenu>

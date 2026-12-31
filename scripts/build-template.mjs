@@ -1,7 +1,7 @@
 /**
- * Builds public/template/protocol-template.pdf from the original protocol.
+ * Builds a clean template from an original protocol, one per company.
  *
- *   node scripts/build-template.mjs [path/to/original.pdf]
+ *   node scripts/build-template.mjs [original.pdf] [output.pdf]
  *
  * All variable text (dates, both parties, amount, hours) is REMOVED from the
  * page's drawing instructions, not painted over, so the published template
@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { PDFArray, PDFDocument, PDFName, decodePDFRawStream } from "pdf-lib";
 
 const input = process.argv[2] ?? "private/original.pdf";
+const output_ = process.argv[3] ?? "public/template/rtb.pdf";
 const source = await PDFDocument.load(readFileSync(input), { updateMetadata: false });
 const page = source.getPage(0);
 const { context } = source;
@@ -133,5 +134,5 @@ clean.setCreator("RTB Protocol Generator");
 clean.setCreationDate(new Date(0));
 clean.setModificationDate(new Date(0));
 const bytes = await clean.save();
-writeFileSync("public/template/protocol-template.pdf", bytes);
+writeFileSync(output_, bytes);
 console.log(`Template written (${bytes.length} bytes).`);
